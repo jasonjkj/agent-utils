@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-utils"
-version = "0.5.0"
+version = "0.5.1"
 description = "Lodash-style stdlib-only utility library for agents (Chinese text, markdown, cleaning)."
 requires-python = ">=3.10"
 # 唯一带运行时依赖的模块：extras.retrieval（verbatim 移植 roundtable/rt/retrieval.py，源用 httpx）
