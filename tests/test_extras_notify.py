@@ -18,6 +18,48 @@ def test_render_unknown_type():
     assert "【未知】标题" in out
 
 
+def test_render_carries_device_line(monkeypatch):
+    """多机共用同一个群机器人：渲染里必须能看出是哪台机器发的（2026-12-21）。"""
+    monkeypatch.setenv("OPS_HOST", "windows")
+    out = render("health", "标题", "正文", now="2026-12-21 09:00:00")
+    assert "🖥 设备：windows" in out
+    # 设备行在时间之后、类型之前，便于扫一眼定位
+    assert out.index("🕐 时间") < out.index("🖥 设备") < out.index("📌 类型")
+
+
+def test_render_device_can_be_overridden_or_disabled(monkeypatch):
+    monkeypatch.setenv("OPS_HOST", "windows")
+    assert "🖥 设备：mac-mini" in render("health", "T", "B", now="x", device="mac-mini")
+    assert "🖥 设备" not in render("health", "T", "B", now="x", device="")
+
+
+def test_detect_device_prefers_env_then_host_file(monkeypatch, tmp_path):
+    from agent_utils.extras import notify as notify_mod
+
+    host_file = tmp_path / "host"
+    host_file.write_text("mac-mini\n", encoding="utf-8")
+    monkeypatch.setattr(notify_mod, "HOST_FILE", str(host_file))
+
+    monkeypatch.delenv("OPS_HOST", raising=False)
+    monkeypatch.delenv("NOTIFY_DEVICE", raising=False)
+    monkeypatch.delenv("NOTIFY_HOST_FILE", raising=False)
+    assert notify_mod.detect_device() == "mac-mini"
+
+    monkeypatch.setenv("OPS_HOST", "windows")
+    assert notify_mod.detect_device() == "windows"
+
+
+def test_detect_device_host_file_env_override(monkeypatch, tmp_path):
+    from agent_utils.extras import notify as notify_mod
+
+    host_file = tmp_path / "custom-host"
+    host_file.write_text("custom-box\n", encoding="utf-8")
+    monkeypatch.setenv("NOTIFY_HOST_FILE", str(host_file))
+    monkeypatch.delenv("OPS_HOST", raising=False)
+    monkeypatch.delenv("NOTIFY_DEVICE", raising=False)
+    assert notify_mod.detect_device() == "custom-box"
+
+
 def _serve(errcode: int, errmsg: str):
     class H(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
